@@ -38,7 +38,7 @@ import {
 } from 'lucide-react';
 import { useAuth, useStations } from '../lib/auth';
 import { useTheme } from '../lib/theme';
-import { activeSection, canOpen, navigation, type NavigationGroup } from '../lib/navigation';
+import { activeSection, accessibleNavigation, canOpen, navigation, type NavigationGroup } from '../lib/navigation';
 import { useAttentionItems } from '../lib/alerts';
 import { cn } from '../lib/utils';
 import { formatDate, initials, todayIst } from '../lib/format';
@@ -181,7 +181,7 @@ function PrimaryNav({
     );
   }
 
-  const permitted = navigation.filter((item) => canOpen(can, item));
+  const permitted = accessibleNavigation(can);
 
   return (
     <nav aria-label="Primary" className="flex-1 space-y-6 overflow-y-auto px-3 py-6 scroll-thin">
@@ -201,7 +201,7 @@ function PrimaryNav({
                 return (
                   <NavLink
                     key={item.to}
-                    to={item.to}
+                    to={item.destination}
                     end={item.end}
                     title={collapsed ? item.label : undefined}
                     onClick={onNavigate}
@@ -270,7 +270,7 @@ function SectionNav() {
 function MobileNav({ onMenu }: { onMenu: () => void }) {
   const { can } = useAuth();
   const { pathname } = useLocation();
-  const items = navigation.filter((item) => canOpen(can, item)).slice(0, 4);
+  const items = accessibleNavigation(can).slice(0, 4);
   return (
     <nav
       aria-label="Quick navigation"
@@ -281,7 +281,8 @@ function MobileNav({ onMenu }: { onMenu: () => void }) {
         return (
           <NavLink
             key={item.to}
-            to={item.to}
+            to={item.destination}
+            aria-label={item.label}
             className={cn(
               'relative flex min-h-16 flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-colors',
               active ? 'text-accent' : 'text-ink-500',
@@ -293,7 +294,7 @@ function MobileNav({ onMenu }: { onMenu: () => void }) {
             <span className={cn('rounded-xl px-2.5 py-1 transition-colors [&>svg]:h-[19px] [&>svg]:w-[19px]', active && 'bg-accent/12')}>
               {primaryIcons[item.to]}
             </span>
-            {item.to === '/' ? 'Home' : item.to === '/shifts' ? 'Shifts' : item.to === '/tanks' ? 'Stock' : 'Sales'}
+            {item.to === '/' ? 'Home' : item.to === '/shifts' ? 'Shifts' : item.to === '/tanks' ? 'Stock' : item.to === '/sales' ? 'Sales' : item.label}
           </NavLink>
         );
       })}

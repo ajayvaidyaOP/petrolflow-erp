@@ -96,3 +96,81 @@ test('owner sees delete controls that open a confirmation, and export controls t
   ]);
   expect(download.suggestedFilename()).toBe('petroflow-products.csv');
 });
+
+for (const [permission, destination, label] of [
+  ['customers.read', '/customers', 'Sales & credit'],
+  ['suppliers.read', '/suppliers', 'Finance'],
+  ['products.read', '/products', 'Settings'],
+] as const) {
+  test(`child-only ${permission} gets a usable home, sidebar and command destination`, async ({ page }) => {
+    await page.route('**/api/v1/auth/me', route => route.fulfill({ json: { data: {
+      ...me, user: { ...me.user, roleKey: 'STAFF', roleName: 'Staff' }, permissions: [permission],
+    } } }));
+    await page.goto('/');
+    await expect(page).toHaveURL(new RegExp(`${destination}$`));
+    const primary = page.getByRole('navigation', { name: 'Primary', exact: true });
+    await expect(primary.getByRole('link', { name: label, exact: true })).toHaveAttribute('href', destination);
+    await page.keyboard.press('Control+k');
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await expect(palette).toBeVisible();
+    await palette.getByRole('button', { name: new RegExp(label) }).first().click();
+    await expect(page).toHaveURL(new RegExp(`${destination}$`));
+    await expect(page.getByText('This screen could not be displayed', { exact: true })).toHaveCount(0);
+    await page.setViewportSize({width:390,height:844});
+    await expect(page.getByRole('navigation', {name:'Quick navigation'}).getByRole('link',{name:label,exact:true})).toHaveAttribute('href',destination);
+  });
+}
+
+test('unconnected specialist modules never display fabricated business records or actions', async ({ page }) => {
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: { data: {
+    ...me, permissions: [...PERMS, 'loyalty.read', 'vehicle-history.read', 'pump-tablet.read'],
+  } } }));
+  for (const path of ['/loyalty', '/pump-tablet']) {
+    await page.goto(path);
+    await expect(page.getByText('This module is not connected', { exact: true })).toBeVisible();
+    await expect(page.getByText('Not available for live operations', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /redeem|dispense|start shift/i })).toHaveCount(0);
+    await expect(page.getByRole('table')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Available live workflows' }).getByRole('link').first()).toBeVisible();
+  }
+});
+
+
+test('vehicle history uses source slips, station-scoped API and excludes receipts', async ({ page }) => {
+  let ledgerUrl = '';
+  await page.route('**/api/v1/finance/customer-ledger?**', route => {
+    ledgerUrl = route.request().url();
+    return route.fulfill({ json: { data: { entries: [
+      {id:'slip1',type:'CREDIT_SALE',status:'POSTED',vehicleNumber:'MH27AB1234',occurredAt:'2026-10-01T20:00:00Z',amount:'100.10',quantityLitres:'1.001',slipNumber:'VEH-SLIP-1'},
+      {id:'slip2',type:'CREDIT_SALE',status:'POSTED',vehicleNumber:'MH27AB1234',occurredAt:'2026-10-02T02:00:00Z',amount:'200.20',quantityLitres:null,slipNumber:'VEH-SLIP-2'},
+      {id:'receipt',type:'PAYMENT',status:'POSTED',vehicleNumber:'MH27AB1234',occurredAt:'2026-10-02T02:00:00Z',amount:'9999'},
+    ] } } });
+  });
+  await page.goto('/vehicle-history');
+  await page.getByRole('combobox', {name:'Customer',exact:true}).selectOption('cust_1');
+  await expect(page.getByText('VEH-SLIP-1',{exact:true})).toBeVisible();
+  expect(new URL(ledgerUrl).searchParams.get('stationId')).toBe('stn_ban');
+  expect(new URL(ledgerUrl).searchParams.get('customerId')).toBe('cust_1');
+  await expect(page.getByRole('table').first()).toContainText('300.30');
+  await expect(page.getByRole('table').first()).toContainText('Quantity absent on 1 slip(s)');
+  await expect(page.getByText('9999',{exact:true})).toHaveCount(0);
+  await page.getByLabel('From date (IST)',{exact:true}).fill('2026-10-02');
+  await page.getByLabel('To date (IST)',{exact:true}).fill('2026-10-02');
+  await expect(page.getByText('VEH-SLIP-1',{exact:true})).toBeVisible();
+  await page.getByLabel('Vehicle number',{exact:true}).fill('NOTFOUND');
+  await expect(page.getByText('No matching recorded credit sales',{exact:true})).toBeVisible();
+  await page.getByLabel('From date (IST)',{exact:true}).fill('2026-10-03');
+  await expect(page.getByRole('alert')).toHaveText('From date cannot be after To date.');
+});
+
+test('legacy vehicle-only permission does not request protected customer data', async ({ page }) => {
+  const calls: string[] = [];
+  page.on('request', request => { if (/catalog\/customers|finance\/customer-ledger/.test(request.url())) calls.push(request.url()); });
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: { data: {
+    ...me, user: {...me.user,roleKey:'STAFF'}, permissions: ['vehicle-history.read'],
+  } } }));
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/vehicle-history$/);
+  await expect(page.getByText('Customer ledger access required',{exact:true})).toBeVisible();
+  expect(calls).toEqual([]);
+});
