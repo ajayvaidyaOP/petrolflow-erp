@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import { useAuth, useStations } from '../lib/auth';
 import { useTheme } from '../lib/theme';
-import { canOpen, navigation } from '../lib/navigation';
+import { accessibleNavigation, canOpen, navigation } from '../lib/navigation';
 import { cn } from '../lib/utils';
 
 interface CommandItem {
@@ -162,9 +162,9 @@ export function CommandPalette({
       }
 
       const seen = new Set<string>();
-      for (const section of navigation) {
-        if (canOpen(can, section) && !seen.has(section.to)) {
-          seen.add(section.to);
+      for (const section of accessibleNavigation(can)) {
+        if (!seen.has(section.destination)) {
+          seen.add(section.destination);
           result.push({
             id: `nav-${section.to}`,
             group: section.group,
@@ -172,11 +172,11 @@ export function CommandPalette({
             subtitle: section.description,
             keywords: section.to,
             icon: routeIcons[section.to] ?? <ArrowRight className="h-4 w-4" />,
-            onSelect: () => navigate(section.to),
+            onSelect: () => navigate(section.destination),
           });
         }
         for (const child of section.children) {
-          if (can(child.permission) && !seen.has(child.to)) {
+          if (canOpen(can, child) && !seen.has(child.to)) {
             seen.add(child.to);
             result.push({
               id: `nav-${child.to}`,

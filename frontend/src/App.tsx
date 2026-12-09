@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './lib/auth';
+import { landingPath } from './lib/navigation';
 import { Layout } from './components/Layout';
 import { Button, EmptyState, PageLoader } from './components/ui';
 
@@ -91,11 +92,12 @@ const pages = [
 function TenantHome() {
   const { can } = useAuth();
   if (can('reports.read')) return <Dashboard />;
+  const destination = landingPath(can);
+  if (destination && destination !== '/') return <Navigate to={destination} replace />;
+  // Legacy specialist-only roles still receive an honest unavailable screen.
   if (can('pump-tablet.read')) return <Navigate to="/pump-tablet" replace />;
   if (can('vehicle-history.read')) return <Navigate to="/vehicle-history" replace />;
   if (can('loyalty.read')) return <Navigate to="/loyalty" replace />;
-  if (can('shifts.read')) return <Navigate to="/shifts" replace />;
-  if (can('readings.read')) return <Navigate to="/readings" replace />;
   return <EmptyState title="No permitted screens" description="Ask your organization owner to grant access." />;
 }
 
@@ -127,7 +129,7 @@ export default function App() {
               </TenantOnly>
             }
           />
-          {pages.map(([path, Page, permission]) => <Route key={path} path={path} element={<TenantOnly><PermissionOnly permission={permission} anyOf={path === 'employees' ? ['attendance.read'] : undefined}><Page /></PermissionOnly></TenantOnly>} />)}
+          {pages.map(([path, Page, permission]) => <Route key={path} path={path} element={<TenantOnly><PermissionOnly permission={permission} anyOf={path === 'employees' ? ['attendance.read'] : path === 'vehicle-history' ? ['customers.read'] : undefined}><Page /></PermissionOnly></TenantOnly>} />)}
 
           <Route path="admin" element={<AdminOnly><AdminDashboard /></AdminOnly>} />
           <Route path="admin/tenants" element={<AdminOnly><Tenants /></AdminOnly>} />

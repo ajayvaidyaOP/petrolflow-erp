@@ -65,6 +65,7 @@ export const navigation: NavigationSection[] = [
       { to: '/sales', label: 'Fuel sales', permission: 'sales.read' },
       { to: '/customers', label: 'Customer credit', permission: 'customers.read' },
       { to: '/credit-billing', label: 'Credit billing', permission: 'customers.read' },
+      { to: '/vehicle-history', label: 'Vehicle credit history', permission: 'customers.read' },
     ],
   },
   {
@@ -119,4 +120,18 @@ export function activeSection(pathname: string) {
   return navigation.find(
     (section) => section.to === pathname || section.children.some((child) => child.to === pathname),
   );
+}
+
+/** Keep section identity stable while linking to an actually permitted destination. */
+export function accessibleNavigation(can: (permission: string) => boolean) {
+  return navigation.flatMap((section) => {
+    const children = section.children.filter((child) => canOpen(can, child));
+    const destination = canOpen(can, section) ? section.to : children[0]?.to;
+    return destination ? [{ ...section, destination, children }] : [];
+  });
+
+}
+
+export function landingPath(can: (permission: string) => boolean): string | undefined {
+  return accessibleNavigation(can)[0]?.destination;
 }

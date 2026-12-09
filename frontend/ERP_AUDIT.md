@@ -97,3 +97,11 @@ See `IMPLEMENTATION_STATUS.md` for the remaining screenshot scope. Bulk/credit i
 Batch credit consolidation is now implemented and tested (supersedes the earlier pending credit-billing note). Bills group existing posted slips without a second stock/sales/credit posting. Immutable party/slip snapshots, reasoned void/rebill, concurrent duplicate protection, billed/unbilled registers and browser print isolation are included. Due date is a collection target only; original ageing stays unchanged. It is not a replacement GST invoice or automatic WhatsApp/PDF delivery service.
 
 Latest verification: full Playwright 50 passed, crash suite 2 passed, Java assertions 61 passed, frontend build/typecheck passed. Preview API refreshed with the new schema and endpoints. Bulk sales and the other outstanding modules remain listed in IMPLEMENTATION_STATUS.md; full screenshot parity is not complete.
+
+### Post-merge custom-role and CRM hardening
+
+Child-only staff permissions exposed a real navigation defect: authorized screens disappeared when the section's default screen was forbidden, and home only considered a handful of permissions. A shared authorized-destination resolver now drives sidebar/mobile/search/home. Unit tests exercise every navigation permission independently; browser tests exercise customer-only, supplier-only and product-only staff on desktop/mobile. Mobile links no longer mislabel unrelated sections as Sales.
+
+The former mock Loyalty and Pump tablet screens are now explicit unavailable screens rather than simulated balances/control actions. Vehicle history was replaced with an existing-ledger-backed, station-scoped customer credit-sales view, including vehicle totals, source slips and IST filters. It does not claim complete fleet analytics or hardware integration. Legacy vehicle-only access does not authorize reading customer ledgers.
+
+Verification details and remaining production scope are in IMPLEMENTATION_STATUS.md. This does not complete full accounting, imports, backup/restore or messaging.
